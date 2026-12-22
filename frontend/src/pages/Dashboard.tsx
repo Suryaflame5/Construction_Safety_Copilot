@@ -44,6 +44,13 @@ export default function Dashboard() {
     return <div className="flex items-center justify-center h-full text-amber-alert">Loading System Data...</div>;
   }
 
+  const riskOrder: Record<string, number> = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+  const highestRiskSite = [...heatmap].sort(
+    (a, b) => (riskOrder[b.risk_level] || 0) - (riskOrder[a.risk_level] || 0) ||
+      (Number(b.incident_probability) || 0) - (Number(a.incident_probability) || 0)
+  )[0];
+  const hasElevatedRisk = highestRiskSite && (riskOrder[highestRiskSite.risk_level] || 0) >= 3;
+
   const kpis = [
     { name: 'Active Sites', value: overview?.sites_monitored || 0, icon: BuildingOfficeIcon, color: 'text-blue-400' },
     { name: 'Global Risk Score', value: `${(overview?.avg_risk_score || 0).toFixed(1)}%`, icon: ShieldExclamationIcon, color: 'text-amber-alert' },
@@ -53,20 +60,31 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Alert Banner */}
-      <motion.div 
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-red-alert/20 border border-red-alert rounded-lg p-4 flex items-center justify-between"
-      >
-        <div className="flex items-center space-x-3">
-          <ExclamationTriangleIcon className="h-6 w-6 text-red-alert pulsing-dot" />
-          <span className="text-white font-medium">Critical Risk Alert: Site 7 reporting adverse weather conditions and low PPE compliance.</span>
-        </div>
-        <button className="px-4 py-2 bg-red-alert text-white rounded text-sm font-bold uppercase">
-          View Protocol
-        </button>
-      </motion.div>
+      {/* Decision-support notice: model output is not a substitute for a competent site inspection. */}
+      <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs leading-relaxed text-amber-100/90">
+        <strong className="font-semibold text-amber-200">Decision support only.</strong> Risk estimates depend on the quality and recency of site inputs; they are not safety certifications or proof that a work area is safe. A qualified safety officer must verify conditions and follow applicable site procedures.
+      </div>
+
+      {/* Alert is derived from the current analytics response; never show a hard-coded incident. */}
+      {hasElevatedRisk && (
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-red-alert/10 border border-red-alert/60 rounded-lg p-4 flex items-center justify-between gap-4"
+          role="alert"
+        >
+          <div className="flex items-center space-x-3">
+            <ExclamationTriangleIcon className="h-6 w-6 text-red-alert pulsing-dot shrink-0" />
+            <span className="text-white font-medium">
+              {highestRiskSite.risk_level} risk currently reported for Site {highestRiskSite.site_id}
+              {Number.isFinite(Number(highestRiskSite.incident_probability))
+                ? ` — model estimate ${Number(highestRiskSite.incident_probability).toFixed(0)}%.`
+                : '.'}
+              {' '}Verify the underlying inspection data before acting.
+            </span>
+          </div>
+        </motion.div>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
